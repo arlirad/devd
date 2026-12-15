@@ -64,6 +64,10 @@ jobs:
 
       - name: Build devd against the sysroot
         run: |
-          # The development initrd stages libc under $ZSH_BUILD/sysroot.
+          # The development initrd stages libc under $ZSH_BUILD/sysroot and
+          # builds crt0 beside the userspace image, not inside the sysroot.
           test -d build/zsh/sysroot
-          ASTIA_SYSROOT=build/zsh/sysroot CLANG=clang-18 sh component/build.sh
+          test -f build/zsh/astia/image/crt0.o
+          ASTIA_SYSROOT=build/zsh/sysroot \
+          ASTIA_CRT0=build/zsh/astia/image/crt0.o \
+          CLANG=clang-18 sh component/build.sh
