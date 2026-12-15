@@ -64,6 +64,6 @@ jobs:
 
       - name: Build devd against the sysroot
         run: |
-          sysroot=$(find build -maxdepth 5 -type d -name sysroot | head -n 1)
-          test -n "$sysroot"
-          ASTIA_SYSROOT="$sysroot" CLANG=clang-18 sh component/build.sh
+          # The development initrd stages libc under $ZSH_BUILD/sysroot.
+          test -d build/zsh/sysroot
+          ASTIA_SYSROOT=build/zsh/sysroot CLANG=clang-18 sh component/build.sh
