@@ -34,7 +34,10 @@ jobs:
         run: echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
 
       - name: Initialize the other components
-        run: astia/toolchain/init-submodules.sh
+        run: |
+          astia/toolchain/init-submodules.sh
+          # The dev initrd links mountd, which the toolchain list does not cover.
+          git -C astia submodule update --init --depth 1 mountd
 
       - name: Install build dependencies
         run: |
