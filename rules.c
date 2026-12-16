@@ -121,7 +121,7 @@ static int append_match(struct devd_rules* rules, const char* module,
     if (yaml_type_of(value) != YAML_MAPPING)
         return fail(error, error_size, source, "match entry must be a mapping");
 
-    if (rules->match_count == DEVD_MATCH_MAX)
+    if (rules->match_count >= DEVD_MATCH_MAX)
         return fail(error, error_size, source, "too many match entries");
 
     struct devd_match record;
@@ -281,6 +281,12 @@ static int append_module(struct devd_rules* rules, const struct yaml_value* root
                 ++record.depends_count;
             }
         }
+        else if (strcmp(key, "provides") == 0) {
+            /* Shared module metadata for consumers that resolve devices by
+             * provided facility; devd only matches and loads. */
+            if (yaml_type_of(entry) != YAML_SEQUENCE)
+                return fail(error, error_size, source, "provides must be a sequence");
+        }
         else if (text == NULL)
             return fail(error, error_size, source, "manifest values must be scalars");
         else if (strcmp(key, "name") == 0) {
@@ -314,7 +320,7 @@ static int append_module(struct devd_rules* rules, const struct yaml_value* root
     if (devd_rules_module(rules, record.name) != NULL)
         return fail(error, error_size, source, "duplicate module");
 
-    if (rules->module_count == DEVD_MODULE_MAX)
+    if (rules->module_count >= DEVD_MODULE_MAX)
         return fail(error, error_size, source, "too many modules");
 
     rules->modules[rules->module_count++] = record;

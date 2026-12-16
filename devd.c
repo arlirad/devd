@@ -4,8 +4,10 @@
 #include "rules.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 /* devd watches the kernel's device event stream and loads the module that
  * declares the device's identity.  Policy lives in the per-module YAML
@@ -15,6 +17,10 @@
 
 static const char* manifests_path = "/mod";
 static const char* modules_path   = "/mod";
+
+/* Created once the initial device snapshot has been replayed, so the service
+ * manager can order units that need the device modules after this one. */
+static const char* ready_path = "/run/devd.ready";
 
 static const int dependency_depth_max = 4;
 
@@ -83,8 +89,9 @@ int main(int argc, char** argv) {
         }
     }
 
-    struct devd_rules rules;
-    char              error[128];
+    struct devd_rules rules = {0};
+
+    char error[128];
 
     if (devd_rules_load(&rules, manifests_path, error, sizeof error) < 0) {
         fprintf(stderr, "devd: %s: %s\n", manifests_path, error);
@@ -105,6 +112,8 @@ int main(int argc, char** argv) {
     if (devd_netlink_snapshot(descriptor) < 0)
         fprintf(stderr, "devd: snapshot request failed\n");
 
+    int snapshot_done = 0;
+
     for (;;) {
         struct devd_message message;
         const int           received = devd_netlink_receive(descriptor, &message);
@@ -116,6 +125,21 @@ int main(int argc, char** argv) {
 
         if (received == 0)
             continue;
+
+        if (received == 2) {
+            if (!snapshot_done) {
+                snapshot_done = 1;
+
+                const int ready = open(ready_path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+
+                if (ready < 0)
+                    fprintf(stderr, "devd: cannot create %s: %d\n", ready_path, errno);
+                else
+                    (void) close(ready);
+            }
+
+            continue;
+        }
 
         handle_message(&rules, &message);
     }
