@@ -60,6 +60,15 @@ static void applies_defaults(void) {
     assert(ext4->priority == 0);
 }
 
+static void accepts_capabilities(void) {
+    struct devd_rules rules = {0};
+
+    assert(parse(&rules, "name: ext4\nautoload: false\nprovides:\n  - fs:ext4\n",
+                 "ext4.yaml") == 0);
+    assert(devd_rules_module(&rules, "ext4")->provides_count == 1);
+    assert(strcmp(devd_rules_module(&rules, "ext4")->provides[0], "fs:ext4") == 0);
+}
+
 static void accepts_a_modalias_match(void) {
     struct devd_rules rules = {0};
 
@@ -148,6 +157,7 @@ static void load_starts_from_a_clean_set(void) {
 int main(void) {
     parses_a_manifest();
     applies_defaults();
+    accepts_capabilities();
     accepts_a_modalias_match();
     rejects_malformed_manifests();
     load_starts_from_a_clean_set();

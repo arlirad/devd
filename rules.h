@@ -44,6 +44,8 @@ struct devd_module {
     int  priority;
     char depends[DEVD_DEPENDS_MAX][DEVD_NAME_MAX];
     int  depends_count;
+    char provides[DEVD_DEPENDS_MAX][DEVD_NAME_MAX];
+    int  provides_count;
 };
 
 struct devd_rules {

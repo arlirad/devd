@@ -246,6 +246,24 @@ static int append_module(struct devd_rules* rules, const struct yaml_value* root
 
             match = entry;
         }
+        else if (strcmp(key, "provides") == 0) {
+            if (yaml_type_of(entry) != YAML_SEQUENCE)
+                return fail(error, error_size, source, "provides must be a sequence");
+
+            for (size_t position = 0; position < yaml_sequence_count(entry);
+                 ++position) {
+                const char* capability = scalar(yaml_sequence_at(entry, position));
+
+                if (record.provides_count == DEVD_DEPENDS_MAX)
+                    return fail(error, error_size, source, "too many capabilities");
+
+                if (copy_text(record.provides[record.provides_count], DEVD_NAME_MAX,
+                              capability) < 0)
+                    return fail(error, error_size, source, "invalid capability");
+
+                ++record.provides_count;
+            }
+        }
         else if (strcmp(key, "depends") == 0) {
             if (yaml_type_of(entry) != YAML_SEQUENCE)
                 return fail(error, error_size, source, "depends must be a sequence");
