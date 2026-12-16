@@ -68,8 +68,10 @@ int devd_netlink_receive(int descriptor, struct devd_message* out) {
     if (header.length < sizeof header || header.length > (uint32_t) received)
         return -EIO;
 
+    /* A dump reply ends with DONE; it is distinct from an empty receive so
+     * the caller can act once the initial device snapshot is complete. */
     if (header.type == ASTIA_NLMSG_DONE)
-        return 0;
+        return 2;
 
     if (header.type == ASTIA_NLMSG_ERROR) {
         astia_nlmsgerr body;
