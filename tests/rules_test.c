@@ -2,7 +2,9 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static const char valid[] = "name: nvme\n"
                             "load: nvme.km\n"
@@ -114,11 +116,41 @@ static void rejects_malformed_manifests(void) {
     assert(devd_rules_module(&rules, "a")->autoload == 0);
 }
 
+static void load_starts_from_a_clean_set(void) {
+    char directory[] = "/tmp/astia-devd-rules-XXXXXX";
+
+    assert(mkdtemp(directory) != NULL);
+
+    char path[256];
+
+    (void) snprintf(path, sizeof path, "%s/nvme.yaml", directory);
+
+    FILE* stream = fopen(path, "w");
+
+    assert(stream != NULL);
+    fputs("name: nvme\nmatch:\n  - bus: pci\n", stream);
+    fclose(stream);
+
+    struct devd_rules rules;
+
+    memset(&rules, 0xff, sizeof rules);
+
+    char error[128];
+
+    assert(devd_rules_load(&rules, directory, error, sizeof error) == 0);
+    assert(rules.module_count == 1);
+    assert(rules.match_count == 1);
+
+    remove(path);
+    rmdir(directory);
+}
+
 int main(void) {
     parses_a_manifest();
     applies_defaults();
     accepts_a_modalias_match();
     rejects_malformed_manifests();
+    load_starts_from_a_clean_set();
 
     printf("rules tests passed\n");
 

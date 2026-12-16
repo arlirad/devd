@@ -360,6 +360,8 @@ int devd_rules_load(struct devd_rules* rules, const char* directory, char* error
     if (rules == NULL || directory == NULL)
         return fail(error, error_size, NULL, "invalid arguments");
 
+    memset(rules, 0, sizeof *rules);
+
     DIR* handle = opendir(directory);
 
     if (handle == NULL)
