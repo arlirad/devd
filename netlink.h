@@ -5,23 +5,12 @@
 /* Netlink client for the devd event stream.
  *
  * The kernel side lives in astiakrn (src/net/devd.cpp) and the ABI in
- * astia/api/netlink.h.  libc does not ship the devd message types yet, so the
- * constants are mirrored here behind the same guards a future libc header
- * will define - delete this block once it does. */
-#ifndef ASTIA_NL_DEVD_EVENT
-#define ASTIA_NL_DEVD_EVENT 32
-#define ASTIA_NL_DEVD_GET_DEVICES 33
-#define ASTIA_NL_DEVD_GROUP 1
-#endif
+ * astia/api/netlink.h, shared verbatim with the kernel. */
 
 /* nl_groups bit for ASTIA_NL_DEVD_GROUP. */
 #define DEVD_GROUP_MASK (1u << ASTIA_NL_DEVD_GROUP)
 
 #define DEVD_ATTRIBUTES_MAX 192
-
-#ifndef ASTIA_NL_DEVICE_AVAILABLE
-enum { ASTIA_NL_DEVICE_AVAILABLE = 1 };
-#endif
 
 typedef struct devd_event_header {
     uint32_t kind;
