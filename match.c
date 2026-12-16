@@ -153,22 +153,22 @@ static int matches(const struct devd_match* rule, const struct devd_device* devi
     return 1;
 }
 
-int devd_match_device(const struct devd_index* index, const struct devd_device* device,
+int devd_match_device(const struct devd_rules* rules, const struct devd_device* device,
                       const struct devd_module** module) {
     const struct devd_module* best          = NULL;
     int                       best_priority = 0;
 
-    if (index == NULL || device == NULL)
+    if (rules == NULL || device == NULL)
         return 0;
 
-    for (int position = 0; position < index->module_count; ++position) {
-        const struct devd_module* candidate = &index->modules[position];
+    for (int position = 0; position < rules->module_count; ++position) {
+        const struct devd_module* candidate = &rules->modules[position];
 
         if (!candidate->autoload)
             continue;
 
-        for (int entry = 0; entry < index->match_count; ++entry) {
-            const struct devd_match* rule = &index->matches[entry];
+        for (int entry = 0; entry < rules->match_count; ++entry) {
+            const struct devd_match* rule = &rules->matches[entry];
 
             if (strcmp(rule->module, candidate->name) != 0 || !matches(rule, device))
                 continue;

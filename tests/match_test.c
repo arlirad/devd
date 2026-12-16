@@ -4,16 +4,22 @@
 #include <stdio.h>
 #include <string.h>
 
-static struct devd_index load(const char* text) {
-    struct devd_index index;
-    char              error[128];
+static void add(struct devd_rules* rules, const char* source, const char* text) {
+    char error[128];
 
-    if (devd_index_parse(&index, text, error, sizeof error) != 0) {
-        fprintf(stderr, "index: %s\n", error);
+    if (devd_rules_parse(rules, text, source, error, sizeof error) != 0) {
+        fprintf(stderr, "%s: %s\n", source, error);
         assert(0);
     }
+}
 
-    return index;
+static struct devd_rules load(const char* source, const char* text) {
+    struct devd_rules rules;
+
+    memset(&rules, 0, sizeof rules);
+    add(&rules, source, text);
+
+    return rules;
 }
 
 static void parses_attribute_blob(void) {
@@ -42,42 +48,52 @@ static void rejects_malformed_attribute_blob(void) {
 }
 
 static void matches_structured_rules(void) {
-    static const char index_text[] =
-        "module name=nvme load=nvme.km autoload=1 priority=0 depends=\n"
-        "match name=nvme bus=pci class=0x01 subclass=0x08\n"
-        "module name=rtl8139 load=rtl8139.km autoload=1 priority=0 depends=\n"
-        "match name=rtl8139 bus=pci vendor=0x10ec device=0x8139\n";
+    struct devd_rules rules;
 
-    const struct devd_index   index  = load(index_text);
+    memset(&rules, 0, sizeof rules);
+
+    add(&rules, "nvme.yaml",
+        "name: nvme\n"
+        "match:\n"
+        "  - bus: pci\n"
+        "    class: 0x01\n"
+        "    subclass: 0x08\n");
+    add(&rules, "rtl8139.yaml",
+        "name: rtl8139\n"
+        "match:\n"
+        "  - bus: pci\n"
+        "    vendor: 0x10ec\n"
+        "    device: 0x8139\n");
+
     struct devd_device        device = {0};
     const struct devd_module* module = NULL;
 
     static const char nvme[] = "bus=pci\0class=0x01\0subclass=0x08\0prog-if=0x02";
 
     assert(devd_device_parse(&device, nvme, sizeof nvme) == 0);
-    assert(devd_match_device(&index, &device, &module) == 1);
+    assert(devd_match_device(&rules, &device, &module) == 1);
     assert(strcmp(module->name, "nvme") == 0);
 
     static const char rtl[] = "bus=pci\0vendor=0x10ec\0device=0x8139";
 
     assert(devd_device_parse(&device, rtl, sizeof rtl) == 0);
-    assert(devd_match_device(&index, &device, &module) == 1);
+    assert(devd_match_device(&rules, &device, &module) == 1);
     assert(strcmp(module->name, "rtl8139") == 0);
 
     /* a missing field is a wildcard in the rule, not in the device */
     static const char unknown[] = "bus=pci\0class=0x02";
 
     assert(devd_device_parse(&device, unknown, sizeof unknown) == 0);
-    assert(devd_match_device(&index, &device, &module) == 0);
+    assert(devd_match_device(&rules, &device, &module) == 0);
     assert(module == NULL);
 }
 
 static void matches_modalias_globs(void) {
-    static const char index_text[] =
-        "module name=wifi load=wifi.km autoload=1 priority=0 depends=\n"
-        "match name=wifi modalias=pci:v00008086d000024FD*\n";
+    const struct devd_rules rules =
+        load("wifi.yaml", "name: wifi\n"
+                          "match:\n"
+                          "  - modalias: 'pci:v00008086d000024FD*'\n");
 
-    const struct devd_index   index  = load(index_text);
     struct devd_device        device = {0};
     const struct devd_module* module = NULL;
 
@@ -85,23 +101,35 @@ static void matches_modalias_globs(void) {
     static const char miss[] = "bus=pci\0modalias=pci:v000010ECD00008139";
 
     assert(devd_device_parse(&device, hit, sizeof hit) == 0);
-    assert(devd_match_device(&index, &device, &module) == 1);
+    assert(devd_match_device(&rules, &device, &module) == 1);
     assert(strcmp(module->name, "wifi") == 0);
 
     assert(devd_device_parse(&device, miss, sizeof miss) == 0);
-    assert(devd_match_device(&index, &device, &module) == 0);
+    assert(devd_match_device(&rules, &device, &module) == 0);
 }
 
 static void highest_priority_wins(void) {
-    static const char index_text[] =
-        "module name=generic load=generic.km autoload=1 priority=0 depends=\n"
-        "match name=generic bus=pci\n"
-        "module name=special load=special.km autoload=1 priority=10 depends=\n"
-        "match name=special bus=pci class=0x01\n"
-        "module name=silent load=silent.km autoload=0 priority=99 depends=\n"
-        "match name=silent bus=pci\n";
+    struct devd_rules rules;
 
-    const struct devd_index   index  = load(index_text);
+    memset(&rules, 0, sizeof rules);
+
+    add(&rules, "generic.yaml",
+        "name: generic\n"
+        "match:\n"
+        "  - bus: pci\n");
+    add(&rules, "special.yaml",
+        "name: special\n"
+        "priority: 10\n"
+        "match:\n"
+        "  - bus: pci\n"
+        "    class: 0x01\n");
+    add(&rules, "silent.yaml",
+        "name: silent\n"
+        "autoload: false\n"
+        "priority: 99\n"
+        "match:\n"
+        "  - bus: pci\n");
+
     struct devd_device        device = {0};
     const struct devd_module* module = NULL;
 
@@ -109,12 +137,12 @@ static void highest_priority_wins(void) {
     static const char other[]   = "bus=pci\0class=0x02";
 
     assert(devd_device_parse(&device, storage, sizeof storage) == 0);
-    assert(devd_match_device(&index, &device, &module) == 1);
+    assert(devd_match_device(&rules, &device, &module) == 1);
     assert(strcmp(module->name, "special") == 0);
 
     /* autoload=0 is never picked, even with the highest priority */
     assert(devd_device_parse(&device, other, sizeof other) == 0);
-    assert(devd_match_device(&index, &device, &module) == 1);
+    assert(devd_match_device(&rules, &device, &module) == 1);
     assert(strcmp(module->name, "generic") == 0);
 }
 

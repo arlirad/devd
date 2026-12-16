@@ -38,6 +38,10 @@ jobs:
           astia/toolchain/init-submodules.sh
           # The dev initrd links mountd, which the toolchain list does not cover.
           git -C astia submodule update --init --depth 1 mountd
+          # The integration tree pins astiautils before the YAML parser
+          # (arlirad/astia#1655); track main until that pin lands.
+          git -C astia/utils/astiautils fetch --depth 1 origin main
+          git -C astia/utils/astiautils checkout origin/main
 
       - name: Install build dependencies
         run: |
@@ -47,7 +51,7 @@ jobs:
             libcurl4-openssl-dev libsqlite3-dev
 
       - name: Run the component tests
-        run: sh component/tests/run.sh
+        run: ASTIAUTILS_DIR="$PWD/astia/utils/astiautils" sh component/tests/run.sh
 
       - name: Configure
         run: |

@@ -4,25 +4,33 @@
 took. It is the userspace policy layer of the Astia device model: the kernel
 publishes facts over netlink, `devd` decides which module to load.
 
-## Index
+## Manifests
 
-`devd` never parses YAML. Each loadable module keeps a `module.yaml` next to
-its sources in the kernel tree; the kernel build validates them with
-`tools/devd_manifest.py` and compiles one line-oriented index:
+Every loadable module keeps a `module.yaml` next to its sources in the kernel
+tree, and the image installs them under `/mod` beside the `.km` files. `devd`
+parses them with the YAML subset in `libastiautils`:
 
+```yaml
+name: nvme
+load: nvme.km
+autoload: true
+priority: 0
+depends:
+  - blk
+match:
+  - bus: pci
+    class: 0x01
+    subclass: 0x08
+    prog-if: 0x02
 ```
-# astia devd index v1
-module name=nvme load=nvme.km autoload=1 priority=0 depends=
-match name=nvme bus=pci class=0x01 subclass=0x08 prog-if=0x02
-```
 
-`module` records name the module file, whether it may be autoloaded, its
-priority and its dependencies. `match` records are alternatives attached to a
-module: omitted PCI fields are wildcards, and `modalias=` is a glob used when
-the kernel reports a modalias instead of structured fields.
+`name` must equal the file stem. `load` defaults to `<name>.km`, `autoload` to
+true and `priority` to 0. `match` entries are alternatives: omitted PCI fields
+are wildcards, and `modalias` is a glob that cannot be combined with structured
+fields. A module without a match is never autoloaded.
 
-The default paths are `/mod/devd.index` and `/mod` for the module files;
-`-i` and `-m` override them.
+The defaults are `/mod` for both the manifests and the module files; `-i` and
+`-m` override them.
 
 ## Events
 
@@ -39,8 +47,9 @@ file. The kernel retries the device after the module entrypoint returns, so
 ## Build and test
 
 `build.sh` compiles against the Astia sysroot produced by the integration
-tree. The host tests in `tests/run.sh` only need a C compiler:
+tree. The host tests need a C compiler and an astiautils checkout with the
+YAML parser:
 
 ```sh
-sh tests/run.sh
+ASTIAUTILS_DIR=/path/to/astiautils sh tests/run.sh
 ```

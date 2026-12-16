@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 
-/* Shared bounds for the devd index and the device attribute parser.  These
+/* Shared bounds for the module manifests and the device attribute parser.  These
  * are what one image can describe, not what the daemon allocates per device. */
 enum {
     DEVD_NAME_MAX    = 64,

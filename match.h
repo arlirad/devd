@@ -1,7 +1,7 @@
 #pragma once
 
 #include "devd.h"
-#include "index.h"
+#include "rules.h"
 
 /* One device as the kernel described it, plus the rules that decide which
  * module devd tries to load for it. */
@@ -24,5 +24,5 @@ const char* devd_device_value(const struct devd_device* device, const char* key)
 
 /* Pick the highest-priority autoload module matching the device.  Returns 1
  * and stores it in `module` when one matches, 0 otherwise. */
-int devd_match_device(const struct devd_index* index, const struct devd_device* device,
+int devd_match_device(const struct devd_rules* rules, const struct devd_device* device,
                       const struct devd_module** module);
