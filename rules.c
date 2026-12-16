@@ -250,8 +250,7 @@ static int append_module(struct devd_rules* rules, const struct yaml_value* root
             if (yaml_type_of(entry) != YAML_SEQUENCE)
                 return fail(error, error_size, source, "provides must be a sequence");
 
-            for (size_t position = 0; position < yaml_sequence_count(entry);
-                 ++position) {
+            for (size_t position = 0; position < yaml_sequence_count(entry); ++position) {
                 const char* capability = scalar(yaml_sequence_at(entry, position));
 
                 if (record.provides_count == DEVD_DEPENDS_MAX)
